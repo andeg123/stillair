@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stillair CdA finder</title>
+<meta name="claude:search" content="A cycling aerodynamics tool that reads FIT ride files in the browser and works out CdA, the drag figure, with the Chung virtual elevation method. People drop in rides, enter weight, tyres and weather, pick steady stretches on a 3D route, tune the fit with sliders and compare setups. Black and turquoise wind tunnel look with a 3D time trial rider.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030606">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body data-view="home">
+<input type="file" id="files" accept=".fit,.FIT,application/octet-stream" multiple hidden>
+<div id="wipe" aria-hidden="true"></div>
+<div id="drop" aria-hidden="true"><p>Drop your FIT files</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<header id="bar">
+  <a class="brand" href="#home">Stillair</a>
+  <nav aria-label="Steps">
+    <a href="#rider">Rider<span class="wide"> and ride</span></a><a href="#stretches">Stretches</a><a href="#analysis">Analysis</a><a href="#compare">Compare<span class="wide"> and improve</span></a>
+  </nav>
+</header>
+
+<main>
+<section class="view" id="v-home">
+  <div class="hero">
+    <canvas id="tunnel" role="img" aria-label="A time trial rider in a dark wind tunnel, crossed by a sheet of turquoise laser light while smoke streams past"></canvas>
+    <div class="heroTop"><span class="brand">Stillair</span><nav aria-label="On this page"><button data-jump="method">The method</button><button data-jump="kinds">What it looks for</button><button data-jump="bring">What to bring</button></nav></div>
+    <div class="heroText">
+      <h1>Your drag number is already in your rides</h1>
+      <div class="heroSide">
+        <p>Drop in FIT files from any ride with a power meter. Stillair finds the stretches steady enough for a Chung test and works out your CdA.</p>
+        <div class="row"><button class="cta" data-pick>Choose FIT files</button><button class="link" data-sample>Try a sample ride</button></div>
+        <p class="small">Your files are read in this browser and never uploaded.</p>
+      </div>
+    </div>
+  </div>
+  <div class="band" id="method">
+    <div class="two">
+      <div class="copy rise">
+        <h2>Guess your drag. The road tells you if you are wrong.</h2>
+        <p>Power and speed are enough to redraw the hills you rode, as long as the drag figure is right. Robert Chung called this virtual elevation. Ride the same lap four times and each one has to finish at the height it started.</p>
+        <p><b>Move the slider until the four laps sit level.</b></p>
+        <label class="slide"><span>CdA guess<output id="gOut">0.245</output></span><input type="range" id="guess" min="0.22" max="0.33" step="0.001" value="0.245"></label>
+        <p id="gSay" aria-live="polite" class="say"></p>
+      </div>
+      <div class="plot rise"><svg id="gPlot" role="img" aria-label="Virtual elevation over four laps compared with the real road"></svg>
+        <p class="key"><span><i class="k1"></i>Virtual elevation from your guess</span><span><i class="k2"></i>The real road</span></p></div>
+    </div>
+  </div>
+  <div class="band" id="kinds">
+    <h2 class="rise">Four kinds of road, and how far to trust them</h2>
+    <div id="kindList"></div>
+  </div>
+  <div class="bring" id="bring">
+    <div><h2>Bring a ride with power and speed</h2><p>A wheel speed sensor and a barometric altimeter make the answer tighter. You will also need your weight, your bike’s weight and your tyres.</p></div>
+    <button class="cta dark" data-pick>Choose FIT files</button>
+  </div>
+  <footer class="foot"><span>Stillair</span><span>Weather and terrain data by <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>, CC BY 4.0. Nothing you load is stored: closing the page clears it.</span></footer>
+</section>
+
+<section class="view" id="v-rider">
+  <div class="cols">
+    <form id="form" novalidate>
+      <div><h1>Tell us what the air had to push</h1><div id="rideTabs" class="tabs"></div><p id="rideSay" class="lead"></p></div>
+      <fieldset><legend>You and your bike</legend>
+        <div class="seg" role="group" aria-label="Units"><button type="button" data-unit="metric">Metric</button><button type="button" data-unit="imperial">Imperial</button></div>
+        <div class="grid">
+          <label>Your weight, dressed to ride<span class="unit" data-u="mass"><input id="f-riderKg" type="number" inputmode="decimal" min="0" step="0.1"></span></label>
+          <label>Bike, bottles and kit<span class="unit" data-u="mass"><input id="f-bikeKg" type="number" inputmode="decimal" min="0" step="0.1"></span></label>
+          <label>Name this ride’s setup<input id="f-setup" type="text" maxlength="40" autocomplete="off"></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Tyres and road</legend>
+        <div class="grid">
+          <label>Tyres<select id="f-tyre"><option value="0.0032">Race tubeless</option><option value="0.0038">Race clincher</option><option value="0.005">Training tyre</option><option value="0.0068">Gravel tyre</option></select></label>
+          <label>Road surface<select id="f-surface"><option value="1">Smooth asphalt</option><option value="1.1">Average asphalt</option><option value="1.4">Rough or chipped</option></select></label>
+          <label>Rolling resistance (Crr)<input id="f-crr" type="number" inputmode="decimal" step="0.0001" min="0.001" max="0.02"></label>
+          <label>Drivetrain loss<span class="unit" data-u="pct"><input id="f-loss" type="number" inputmode="decimal" step="0.5" min="0" max="10"></span></label>
+        </div>
+        <p class="small">Picking a tyre and surface fills in an estimate. Type over it if you know yours. Set the drivetrain loss to 0 if your power meter is in the rear hub.</p>
+      </fieldset>
+      <fieldset><legend>Weather on the day</legend>
+        <div class="grid">
+          <label>Forecast wind speed<span class="unit" data-u="wind"><input id="f-wind10" type="number" inputmode="decimal" step="0.1" min="0"></span></label>
+          <label>Wind from<select id="f-windFrom"></select></label>
+          <label>How open was the road?<select id="f-shelter"><option value="open">Open fields</option><option value="mixed">Mixed</option><option value="sheltered">Trees and buildings</option></select></label>
+          <label>Temperature<span class="unit" data-u="temp"><input id="f-temp" type="number" inputmode="decimal" step="0.5"></span></label>
+          <label>Air pressure at the road<span class="unit" data-u="hpa"><input id="f-press" type="number" inputmode="decimal" step="1"></span></label>
+        </div>
+        <p class="small" id="wxSay" aria-live="polite"></p>
+      </fieldset>
+      <fieldset><legend>Height of the road</legend>
+        <label class="pick"><input type="radio" name="elev" value="device" checked><span>Altitude from your device<small id="devSay"></small></span></label>
+        <label class="pick"><input type="radio" name="elev" value="online"><span>Online terrain data<small id="onSay">Sends points along your route to Open-Meteo. Less exact on bridges and in cuttings.</small></span></label>
+      </fieldset>
+      <div><p id="formErr" class="err" role="alert"></p><button class="cta" type="submit">Find my stretches</button></div>
+    </form>
+    <aside>
+      <div class="stage"><canvas id="tunnel2" aria-hidden="true"></canvas><p id="airSay"></p></div>
+      <div class="carbon pad">
+        <h2 class="h3">What a mistake here does to your CdA</h2>
+        <p>Worked out from your entries, for a flat one-way road at <span id="errSpeed">38 km/h</span>.</p>
+        <div id="errs" class="bars"></div>
+        <p id="errNote"><b>Wind matters far more than the scales.</b> That is why laps and out-and-backs score higher than one-way roads.</p>
+        <dl id="sums"></dl>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="view" id="v-stretches">
+  <div class="headline"><h1 id="sTitle"></h1><p id="sLead"></p></div>
+  <div id="rideTabs2" class="tabs"></div>
+  <div class="mapRow">
+    <div class="mapBox"><canvas id="map" role="img" aria-label="The ride drawn in three dimensions with usable stretches lit up"></canvas><p class="mapHint">Drag to turn. Heights are drawn taller than life.</p></div>
+    <div id="sList"></div>
+  </div>
+  <div id="sWhy" class="carbon pad why"></div>
+  <div class="strip"><h2 class="h3" id="spdTitle"></h2><div class="plotWrap" id="spd"></div><p class="soft" id="leftOut"></p></div>
+</section>
+
+<section class="view" id="v-analysis">
+  <div class="big"><canvas class="air" id="air" aria-hidden="true"></canvas>
+    <div><h1 id="aName"></h1><div id="aNum"></div></div>
+    <div class="bigSide"><p id="aSay" aria-live="polite"></p><div class="row"><button class="cta" id="bFit">Find the best fit</button><button class="btn" id="bWind">Estimate the wind</button></div>
+      <form id="saveForm" class="save"><label for="saveAs">Save as</label><input id="saveAs" type="text" maxlength="40" autocomplete="off"><button class="btn">Save and compare</button></form></div>
+  </div>
+  <div class="mapRow">
+    <div class="chartBox"><div class="chartHead"><h2 class="h3" id="veTitle"></h2><div class="seg" id="veMode" role="group" aria-label="Chart layout"><button type="button" data-m="line">Laid end to end</button><button type="button" data-m="stack">Stacked</button></div></div>
+      <div class="plotWrap" id="ve"></div>
+      <p class="key" id="veKey"></p></div>
+    <div class="carbon pad" id="tune"><h2 class="h3">Tune it yourself</h2><div id="sliders"></div><dl id="aStats"></dl><button class="link" id="bReset" type="button">Put everything back</button></div>
+  </div>
+  <div class="two even">
+    <div><h2 class="h3" id="lapTitle"></h2><p class="soft" id="lapSay"></p><div class="plotWrap" id="lapPlot"></div></div>
+    <div><h2 class="h3">If your tyre figure is wrong</h2><p class="soft">Best CdA for each rolling resistance. Use the same Crr when you compare setups and this error cancels.</p><div class="plotWrap" id="crrPlot"></div></div>
+  </div>
+  <div class="margin"><h2 class="h3">Where the margin comes from</h2><div id="budget" class="bars"></div><p class="soft" id="budgetSay"></p></div>
+</section>
+
+<section class="view" id="v-compare">
+  <div class="headline"><h1 id="cTitle"></h1><p id="cLead"></p></div>
+  <div class="row" id="cActions"></div>
+  <div id="cBody">
+    <h2 class="h3">CdA with margin, lower is faster</h2>
+    <div class="plotWrap" id="cPlot"></div>
+    <div class="scroll"><table id="cTable"></table></div>
+    <div class="grid three"><label>Speed to hold<span class="unit" data-u="speed"><input id="c-speed" type="number" inputmode="decimal" min="1"></span></label><label>Your race power<span class="unit" data-u="watt"><input id="c-watt" type="number" inputmode="decimal" min="20"></span></label><label>Race distance<span class="unit" data-u="dist"><input id="c-dist" type="number" inputmode="decimal" min="1"></span></label></div>
+    <p class="soft" id="cNote"></p>
+    <h2 class="h3">Saved stretches</h2><div id="cSaved"></div>
+  </div>
+  <div class="bring worth"><div><h2>What would a lower number be worth?</h2><label class="slide"><span>Cut your CdA by<output id="cutOut"></output></span><input type="range" id="cut" min="0.002" max="0.05" step="0.001" value="0.015"></label></div>
+    <div class="worthNums"><div><div class="num" id="wW"></div><div id="wWs"></div></div><div><div class="num" id="wT"></div><div id="wTs"></div></div></div></div>
+  <div class="next"><h2>What to try next</h2><div id="tips"></div></div>
+</section>
+<section class="view" id="v-empty"><div class="headline"><h1>Load a ride first</h1><p>Everything here is worked out from a FIT file with power, speed and GPS.</p></div><div class="row"><button class="cta" data-pick>Choose FIT files</button><button class="link" data-sample>Try a sample ride</button></div></section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
